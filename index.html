@@ -13,6 +13,7 @@
         src="https://pyscript.net/releases/2025.8.1/core.js">
     </script>
 
+
     <style>
 
         /* 画面全体 */
@@ -104,6 +105,68 @@
             max-width: 60%;
         }
 
+        /* ================================= */
+        /* スマートフォン専用の画面設定 */
+        /* ================================= */
+        @media screen and (max-width: 600px) {
+
+            body {
+                margin: 4px;
+                padding: 0;
+            }
+
+            /* タイトル */
+            h1 {
+                font-size: 20px;
+                margin: 4px 0;
+            }
+
+            /* 碁盤 */
+            #game_canvas {
+                width: min(95vw, 43vh, 450px);
+                width: min(95vw, 43dvh, 450px);
+                height: auto;
+                margin: 2px auto;
+            }
+
+            /* 駒置き場 */
+            .hand {
+                max-width: 340px;
+                width: 95%;
+                gap: 2px;
+                margin: 3px auto;
+            }
+
+            /* プレイヤー表示 */
+            .player_header {
+                gap: 8px;
+                margin: 2px auto;
+                font-size: 14px;
+            }
+
+            /* 操作ボタン */
+            button {
+                padding: 6px 10px;
+                margin: 2px;
+                font-size: 14px;
+                border-radius: 6px;
+            }
+
+            /* 問題選択 */
+            select {
+                padding: 6px;
+                margin: 2px;
+                font-size: 16px;
+                max-width: 42%;
+            }
+
+            /* メッセージ */
+            p {
+                margin: 4px 0;
+                font-size: 14px;
+            }
+        }
+
     </style>
 
 </head>
@@ -146,8 +209,6 @@
 
     </div>
 
-
-    <p>プレイヤーA</p>
 
     <p id="game_message">黒の手番です</p>
 
