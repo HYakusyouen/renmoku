@@ -87,13 +87,66 @@
             visibility: hidden;
         }
         
+        /* タイトル */
+        h1 {
+            font-size: 24px;
+            margin: 8px 0;
+        }
+
+        /* 勝利判定の連目数 */
+        #win_condition {
+            font-size: 16px;
+            color: #ffeb70;
+            margin-left: 8px;
+            white-space: nowrap;
+        }
+
+        /* 勝利判定ポップアップ */
+        #win_popup {
+            position: fixed;
+            top: 15px;
+            left: 50%;
+            transform: translateX(-50%);
+
+            width: 85%;
+            max-width: 380px;
+            box-sizing: border-box;
+
+            background-color: #fff4cf;
+            color: black;
+
+            border: 4px solid #e0b225;
+            border-radius: 15px;
+
+            padding: 15px;
+            box-shadow: 0 5px 20px #00000088;
+
+            z-index: 1000;
+        }
+
+        #win_popup h2 {
+            color: #8b5e2b;
+            margin: 5px;
+            font-size: 26px;
+        }
+
+        #win_popup_text {
+            color: #cc0000;
+            font-size: 24px;
+            font-weight: bold;
+            margin: 10px 0;
+        }
+
     </style>
 
 </head>
 
 <body>
 
-    <h1>RENMOKU WEB</h1>
+    <h1>
+        RENMOKU WEB
+        <span id="win_condition"></span>
+    </h1>
 
     <!-- プレイヤー表示 -->
     <div class="player_area">
@@ -139,7 +192,24 @@
 
     <img id="enemy_image" src="player/enemy.png" hidden>
 
-    <script type="py" src="main.py?v=2" async></script>
+
+    <!-- 勝利判定ポップアップ -->
+    <div id="win_popup" hidden>
+
+        <h2>勝負あり！</h2>
+
+        <p id="win_popup_text"></p>
+
+        <p id="win_popup_count"></p>
+
+        <button id="win_close_button">
+            OK
+        </button>
+
+    </div>   
+
+    <script type="py" src="main.py?v=4" async></script>
+
 </body>
 
 

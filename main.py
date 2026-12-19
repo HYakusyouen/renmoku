@@ -313,9 +313,7 @@ def draw_turn_piece():
 
             img.style.visibility = "hidden"
 
-# =========================
-# 画面の更新
-# =========================
+
 # =========================
 # 画面の更新
 # =========================
@@ -326,6 +324,17 @@ def draw_game():
     draw_selected_piece()
     draw_turn_piece()
 
+    # 勝利判定の連目数を表示
+    document.getElementById(
+        "win_condition"
+    ).textContent = f"{RENMOKU}連目勝負"
+
+
+    # ゲーム再開時にポップアップを閉じる
+    if not game_over:
+        document.getElementById(
+            "win_popup"
+        ).hidden = True
 
 
 # =========================
@@ -391,6 +400,39 @@ def check_win():
 
     return False
 
+# =========================
+# 勝利判定ポップアップ
+# =========================
+def show_win_popup():
+
+    if winner == "ally":
+        text = "プレイヤーAの勝ち！"
+    else:
+        text = "プレイヤーBの勝ち！"
+
+    document.getElementById(
+        "win_popup_text"
+    ).textContent = text
+
+    document.getElementById(
+        "win_popup_count"
+    ).textContent = f"{RENMOKU}連目達成"
+
+    document.getElementById(
+        "win_popup"
+    ).hidden = False
+
+
+# =========================
+# 勝利ポップアップを閉じる
+# =========================
+@when("click", "#win_close_button")
+def close_win_popup(event):
+
+    document.getElementById(
+        "win_popup"
+    ).hidden = True
+
 
 # =========================
 # 碁盤のクリック・タップ処理
@@ -407,13 +449,20 @@ def handle_click(event):
 
     message = document.getElementById("game_message")
 
+    # =========================
+    # 碁盤上のタップ座標を取得
+    # =========================
     rect = canvas.getBoundingClientRect()
 
-    mx = (event.clientX - rect.left) * WIDTH / rect.width
-    my = (event.clientY - rect.top) * HEIGHT / rect.height
+    if rect.width <= 0 or rect.height <= 0:
+        return
+
+    mx = event.offsetX * canvas.width / rect.width
+    my = event.offsetY * canvas.height / rect.height
 
     gx = int(mx // CELL)
     gy = int(my // CELL)
+
 
     # 盤面の範囲確認
     if not (0 <= gx < COLS and 0 <= gy < ROWS):
@@ -493,6 +542,8 @@ def handle_click(event):
         else:
 
             message.textContent = "プレイヤーBの勝ち！"
+
+        show_win_popup()
 
     else:
 
