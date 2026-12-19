@@ -256,124 +256,6 @@ def draw_pieces():
                 size, size
             )
 
-# =========================
-# 駒置き場の描画
-# =========================
-def draw_hand(hand, element_id):
-
-    area = document.getElementById(element_id)
-
-    # 以前の表示を消去
-    area.textContent = ""
-
-    for i in range(20):
-
-        cell = document.createElement("div")
-
-        cell.className = "hand_cell"
-
-        cell.setAttribute("data-index", str(i))
-
-        team = (
-            "ally" if element_id == "player_hand"
-            else "enemy"
-        )
-
-        if (
-            team == current_turn
-            and selected_hand_index == i
-        ):
-
-            cell.className = "hand_cell selected"
-
-
-        if i < len(hand):
-
-            p = hand[i]
-
-            if p and p.get("image_name"):
-
-                folder = p.get("folder", "")
-                name = p["image_name"]
-
-                path = f"player/{folder}/{name}"
-
-                img = document.createElement("img")
-
-                img.src = quote(path, safe="/")
-
-                cell.appendChild(img)
-
-        area.appendChild(cell)
-
-# =========================
-# 両プレイヤーの持ち駒描画
-# =========================
-def draw_hands():
-
-    draw_hand(enemy_hand, "enemy_hand")
-
-    draw_hand(player_hand, "player_hand")
-
-
-# =========================
-# 持ち駒の補充
-# =========================
-def refill_hand(team):
-
-    if game_over:
-        return
-
-    if team == "ally":
-
-        hand = player_hand
-
-    else:
-
-        hand = enemy_hand
-
-    # 補充用の見本駒
-    template = piece_templates.get(team)
-
-    if template is None:
-
-        document.getElementById(
-            "game_message"
-        ).textContent = "補充用の駒がありません"
-
-        return
-
-    # 20マスを確保
-    while len(hand) < 20:
-
-        hand.append(None)
-
-    # 空いているマスに駒を補充
-    for i in range(20):
-
-        if hand[i] is None:
-
-            hand[i] = copy.deepcopy(template)
-            hand[i]["team"] = team
-
-    draw_hands()
-
-# =========================
-# プレイヤーAの駒補充
-# =========================
-@when("click", "#refill_player")
-def refill_player(event):
-
-    refill_hand("ally")
-
-
-# =========================
-# プレイヤーBの駒補充
-# =========================
-@when("click", "#refill_enemy")
-def refill_enemy(event):
-
-    refill_hand("enemy")
 
 # =========================
 # 選択中の盤上の駒を表示
@@ -397,14 +279,53 @@ def draw_selected_piece():
     )
 
 # =========================
+# 手番の駒画像を表示
+# =========================
+def draw_turn_piece():
+
+    for team, element_id in [
+        ("ally", "turn_ally"),
+        ("enemy", "turn_enemy")
+    ]:
+
+        img = document.getElementById(element_id)
+
+        template = piece_templates.get(team)
+
+        if template and template.get("image_name"):
+
+            folder = template.get("folder", "")
+            name = template["image_name"]
+
+            path = f"player/{folder}/{name}"
+
+        else:
+
+            path = f"player/{team}.png"
+
+        img.src = quote(path, safe="/")
+
+        if current_turn == team and not game_over:
+
+            img.style.visibility = "visible"
+
+        else:
+
+            img.style.visibility = "hidden"
+
+# =========================
+# 画面の更新
+# =========================
+# =========================
 # 画面の更新
 # =========================
 def draw_game():
 
     draw_board()
     draw_pieces()
-    draw_selected_piece() 
-    draw_hands()
+    draw_selected_piece()
+    draw_turn_piece()
+
 
 
 # =========================
@@ -469,48 +390,6 @@ def check_win():
                 return True
 
     return False
-
-# =========================
-# 持ち駒の選択
-# =========================
-@when("click", "#player_hand, #enemy_hand")
-def select_hand(event):
-    global selected_board_piece
-    global selected_hand_index
-
-    if game_over:
-        return
-
-    area_id = event.currentTarget.id
-
-    if area_id == "player_hand":
-
-        if current_turn != "ally":
-            return
-
-        hand = player_hand
-
-    else:
-
-        if current_turn != "enemy":
-            return
-
-        hand = enemy_hand
-
-    cell = event.target.closest(".hand_cell")
-
-    if cell is None:
-        return
-
-    i = int(cell.getAttribute("data-index"))
-
-    if i < len(hand) and hand[i]:
-
-        selected_hand_index = i
-
-        selected_board_piece = None
-
-        draw_game()
 
 
 # =========================
@@ -583,27 +462,16 @@ def handle_click(event):
         selected_board_piece = None
 
     # =========================
-    # 持ち駒を配置
+    # 見本駒を盤面に配置
     # =========================
-    elif board:
+    else:
 
-        if selected_hand_index is None:
+        template = piece_templates.get(current_turn)
 
-            message.textContent = "駒を選択してください"
-
-            return
-
-        hand = (
-            player_hand if current_turn == "ally"
-            else enemy_hand
-        )
-
-        i = selected_hand_index
-
-        if i >= len(hand) or hand[i] is None:
-            return
-
-        new_piece = copy.deepcopy(hand[i])
+        if template:
+            new_piece = copy.deepcopy(template)
+        else:
+            new_piece = {}
 
         new_piece["x"] = gx
         new_piece["y"] = gy
@@ -611,18 +479,7 @@ def handle_click(event):
 
         pieces.append(new_piece)
 
-        hand[i] = None
 
-        selected_hand_index = None
-
-    # 起動直後の練習用
-    else:
-
-        pieces.append({
-            "x": gx,
-            "y": gy,
-            "team": current_turn
-        })
 
     # =========================
     # 勝利判定

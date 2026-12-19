@@ -32,42 +32,6 @@
             touch-action: none;
         }
 
-        /* 駒置き場全体 */
-        .hand {
-            display: grid;
-            grid-template-columns: repeat(10, minmax(0, 1fr));
-            gap: 3px;
-            max-width: 450px;
-            margin: 8px auto;
-        }
-
-        /* 駒置き場の個々のマス */
-        .hand_cell {
-            background-color: #505050;
-            border: 1px solid white;
-            border-radius: 4px;
-            aspect-ratio: 1 / 1;
-
-            display: flex;
-            align-items: center;
-            justify-content: center;
-
-            cursor: pointer;
-        }
-
-        /* 駒画像 */
-        .hand_cell img {
-            width: 85%;
-            height: 85%;
-            object-fit: contain;
-        }
-
-        /* 選択された駒の黄色枠 */
-        .hand_cell.selected {
-            outline: 3px solid yellow;
-            outline-offset: -3px;
-        }
-
 
         button {
             background-color: #dddddd;
@@ -81,14 +45,6 @@
 
             font-size: 16px;
             cursor: pointer;
-        }
-
-        .player_header {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 15px;
-            margin: 5px auto;
         }
 
         select {
@@ -105,122 +61,32 @@
             max-width: 60%;
         }
 
-        /* ================================= */
-        /* スマートフォン専用の画面設定 */
-        /* ================================= */
-        @media screen and (max-width: 600px) {
-
-            body {
-                margin: 4px;
-                padding: 0;
-            }
-
-            /* タイトル */
-            h1 {
-                font-size: 20px;
-                margin: 4px 0;
-            }
-
-            /* 碁盤 */
-            #game_canvas {
-                width: min(95vw, 43vh, 450px);
-                width: min(95vw, 43dvh, 450px);
-                height: auto;
-                margin: 2px auto;
-            }
-
-            /* 駒置き場 */
-            .hand {
-                max-width: 340px;
-                width: 95%;
-                gap: 2px;
-                margin: 3px auto;
-            }
-
-            /* プレイヤー表示 */
-            .player_header {
-                gap: 8px;
-                margin: 2px auto;
-                font-size: 14px;
-            }
-
-            /* 操作ボタン */
-            button {
-                padding: 6px 10px;
-                margin: 2px;
-                font-size: 14px;
-                border-radius: 6px;
-            }
-
-            /* 問題選択 */
-            select {
-                padding: 6px;
-                margin: 2px;
-                font-size: 16px;
-                max-width: 42%;
-            }
-
-            /* メッセージ */
-            p {
-                margin: 4px 0;
-                font-size: 14px;
-            }
+        /* プレイヤー表示エリア */
+        .player_area {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 20px;
+            margin: 5px auto;
         }
 
-        /* ================================= */
-        /* スマートフォン縦向き専用設定 */
-        /* ================================= */
-        @media screen and (max-width: 600px)
-                      and (orientation: portrait) {
-
-            /* タイトル */
-            h1 {
-                font-size: 16px;
-                margin: 2px 0;
-            }
-
-            /* 碁盤 */
-            #game_canvas {
-                width: min(90vw, 34vh, 450px);
-                width: min(90vw, 34dvh, 450px);
-                height: auto;
-                margin: 2px auto;
-            }
-
-            /* 駒置き場 */
-            .hand {
-                max-width: 280px;
-                gap: 2px;
-                margin: 2px auto;
-            }
-
-            /* プレイヤー表示 */
-            .player_header {
-                margin: 1px auto;
-                gap: 5px;
-                font-size: 12px;
-            }
-
-            /* ボタン */
-            button {
-                padding: 5px 8px;
-                margin: 2px;
-                font-size: 13px;
-            }
-
-            /* 問題選択 */
-            select {
-                padding: 4px;
-                margin: 2px;
-            }
-
-            /* メッセージ */
-            p {
-                margin: 2px 0;
-                font-size: 12px;
-            }
+        /* プレイヤー名と駒画像 */
+        .player_info {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 16px;
+            white-space: nowrap;
         }
 
+        /* 手番の駒画像 */
+        .turn_piece {
+            width: 32px;
+            height: 32px;
+            object-fit: contain;
+            visibility: hidden;
+        }
+        
     </style>
 
 </head>
@@ -229,19 +95,20 @@
 
     <h1>RENMOKU WEB</h1>
 
-    <!-- プレイヤーB -->
-    <div class="player_header">
+    <!-- プレイヤー表示 -->
+    <div class="player_area">
 
-        <span>プレイヤーB</span>
+        <div class="player_info">
+            プレイヤーB
+            <img id="turn_enemy" class="turn_piece">
+        </div>
 
-        <button id="refill_enemy">
-            ＋ 駒を補充
-        </button>
+        <div class="player_info">
+            プレイヤーA
+            <img id="turn_ally" class="turn_piece">
+        </div>
 
     </div>
-
-    <div id="enemy_hand" class="hand"></div>
-
 
     <!-- 碁盤 -->
     <canvas id="game_canvas"
@@ -249,22 +116,7 @@
             height="450">
     </canvas>
 
-
-    <!-- プレイヤーA -->
-    <div id="player_hand" class="hand"></div>
-
-    <div class="player_header">
-
-        <span>プレイヤーA</span>
-
-        <button id="refill_player">
-            ＋ 駒を補充
-        </button>
-
-    </div>
-
-
-    <p id="game_message">黒の手番です</p>
+    <p id="game_message">プレイヤーAの手番です</p>
 
     <button id="reset_button">
         リスタート
@@ -272,7 +124,8 @@
 
     <select id="map_select">
         <option value="">問題を選択</option>
-    </select>    
+    </select>
+
 
     <button id="load_button">
         問題読込
