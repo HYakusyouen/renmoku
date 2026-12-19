@@ -167,6 +167,60 @@
             }
         }
 
+        /* ================================= */
+        /* スマートフォン縦向き専用設定 */
+        /* ================================= */
+        @media screen and (max-width: 600px)
+                      and (orientation: portrait) {
+
+            /* タイトル */
+            h1 {
+                font-size: 16px;
+                margin: 2px 0;
+            }
+
+            /* 碁盤 */
+            #game_canvas {
+                width: min(90vw, 34vh, 450px);
+                width: min(90vw, 34dvh, 450px);
+                height: auto;
+                margin: 2px auto;
+            }
+
+            /* 駒置き場 */
+            .hand {
+                max-width: 280px;
+                gap: 2px;
+                margin: 2px auto;
+            }
+
+            /* プレイヤー表示 */
+            .player_header {
+                margin: 1px auto;
+                gap: 5px;
+                font-size: 12px;
+            }
+
+            /* ボタン */
+            button {
+                padding: 5px 8px;
+                margin: 2px;
+                font-size: 13px;
+            }
+
+            /* 問題選択 */
+            select {
+                padding: 4px;
+                margin: 2px;
+            }
+
+            /* メッセージ */
+            p {
+                margin: 2px 0;
+                font-size: 12px;
+            }
+        }
+
     </style>
 
 </head>
