@@ -137,6 +137,49 @@
             margin: 10px 0;
         }
 
+        /* ガイドポップアップ */
+        #guide_popup {
+            width: 85%;
+            max-width: 450px;
+            max-height: 75vh;
+
+            box-sizing: border-box;
+
+            background-color: #fffdf0;
+            color: black;
+
+            border: 3px solid #8b5e2b;
+            border-radius: 15px;
+
+            padding: 15px;
+        }
+
+        /* 背景を暗くする */
+        #guide_popup::backdrop {
+            background-color: rgba(0, 0, 0, 0.6);
+        }
+
+        /* ガイドのタイトル */
+        #guide_popup h2 {
+            font-size: 22px;
+            color: #8b5e2b;
+            margin: 5px 0 15px;
+        }
+
+        /* ガイド説明文 */
+        .guide_content {
+            text-align: left;
+            font-size: 15px;
+            line-height: 1.6;
+            max-height: 50vh;
+            overflow-y: auto;
+        }
+
+        .guide_content h3 {
+            color: #8b5e2b;
+            font-size: 17px;
+            margin-bottom: 5px;
+        }
     </style>
 
 </head>
@@ -175,6 +218,10 @@
         リスタート
     </button>
 
+    <button id="guide_button">
+        ガイド
+    </button>
+
     <select id="map_select">
         <option value="">問題を選択</option>
     </select>
@@ -207,6 +254,88 @@
         </button>
 
     </div>   
+
+
+    <!-- 遊び方ガイド -->
+    <dialog id="guide_popup">
+
+        <h2>RENMOKU 遊び方ガイド</h2>
+
+        <div class="guide_content">
+
+            <h3>■ ゲームの目的</h3>
+
+            <p>
+                2人のプレイヤーが交互に駒を配置し、
+                指定された数の駒を縦・横・斜めの
+                いずれかに連続して並べるゲームです。
+            </p>
+
+            <h3>■ プレイヤーの手番</h3>
+
+            <p>
+                プレイヤーAからゲームを開始します。
+                名前の横に駒画像が表示されている
+                プレイヤーが現在の手番です。
+            </p>
+
+            <h3>■ 駒の配置</h3>
+
+            <p>
+                碁盤の空いているマスをクリック、
+                またはタップすると駒を配置できます。
+                駒の使用個数に制限はありません。
+            </p>
+
+            <h3>■ 駒の移動</h3>
+
+            <p>
+                碁盤上の自分の駒を選択すると、
+                黄色の枠が表示されます。
+                続いて移動先の空きマスを選択します。
+            </p>
+
+            <h3>■ 配置・移動の制限</h3>
+
+            <p>
+                すでに駒が置かれているマスや、
+                配置禁止に設定されたマスには
+                駒を置くことができません。
+            </p>
+
+            <h3>■ 勝利の判定</h3>
+
+            <p>
+                画面上部に表示されている連目数を
+                達成すると勝利です。
+                勝者はポップアップで表示されます。
+            </p>
+
+            <h3>■ 問題読込</h3>
+
+            <p>
+                問題一覧から好きな問題を選択し、
+                問題読込ボタンを押してください。
+                問題によって碁盤や駒の種類、
+                勝利条件が異なります。
+            </p>
+
+            <h3>■ リスタート</h3>
+
+            <p>
+                現在の問題を初期状態に戻し、
+                プレイヤーAからゲームを再開します。
+            </p>
+
+        </div>
+
+        <button id="guide_close">
+            閉じる
+        </button>
+
+    </dialog>
+
+
 
     <script type="py" src="main.py?v=4" async></script>
 

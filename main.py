@@ -757,6 +757,28 @@ async def load_map_list():
         select.appendChild(option)
 
 # =========================
+# ガイドを開く
+# =========================
+@when("click", "#guide_button")
+def show_guide(event):
+
+    document.getElementById(
+        "guide_popup"
+    ).showModal()
+
+
+# =========================
+# ガイドを閉じる
+# =========================
+@when("click", "#guide_close")
+def close_guide(event):
+
+    document.getElementById(
+        "guide_popup"
+    ).close()
+
+
+# =========================
 # ゲーム開始
 # =========================
 await load_map_list()
