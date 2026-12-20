@@ -1,6 +1,5 @@
 from urllib.parse import quote
 from pyscript import document, when, fetch
-import math
 import copy
 
 # =========================
@@ -9,22 +8,20 @@ import copy
 canvas = document.getElementById("game_canvas")
 ctx = canvas.getContext("2d")
 
-# =========================
-# ゲーム用画像
-# =========================
-tile_image = document.getElementById("tile_image")
+# 完成図用Canvas
+answer_canvas = document.getElementById(
+    "answer_canvas"
+)
 
-ally_image = document.getElementById("ally_image")
-
-enemy_image = document.getElementById("enemy_image")
+answer_ctx = answer_canvas.getContext("2d")
 
 
 # =========================
 # 碁盤の設定
 # =========================
-COLS = 9
-ROWS = 9
-CELL = 50
+COLS = 4
+ROWS = 4
+CELL = 100
 
 WIDTH = COLS * CELL
 HEIGHT = ROWS * CELL
@@ -32,53 +29,47 @@ HEIGHT = ROWS * CELL
 # =========================
 # ゲームデータ
 # =========================
-pieces = []
-initial_pieces = []
 board = []
+pieces = []
+answer_board = []
 
-# 画像キャッシュ
+grid_visible = True
+grid_color = "#000000"
+grid_width = 1
+
 image_cache = {}
 
-current_turn = "ally"
+# 選択中のピース
+selected_piece = None
 
-RENMOKU = 5
 game_over = False
-winner = None
 
-# プレイヤー別の見本駒
-piece_templates = {
-    "ally": None,
-    "enemy": None
-}
+initial_pieces = []
 
-player_hand = [None] * 20
-enemy_hand = [None] * 20
+# =========================
+# ヒント設定
+# =========================
+hint_level = 0
 
-# 選択中の持ち駒番号
-selected_hand_index = None
+hint_piece = None
 
-# リスタート用の持ち駒データ
-initial_player_hand = [None] * 20
-initial_enemy_hand = [None] * 20
+hint_cell = None
 
-selected_board_piece = None
 
 # =========================
 # 画像読み込み
 # =========================
 async def load_image(path):
-
-    # 読み込み済みの画像を使用
+    
     if path in image_cache:
         return image_cache[path]
 
-    # ブラウザ用の画像を作成
     img = document.createElement("img")
+
     img.src = quote(path, safe="/")
 
     try:
 
-        # 画像の読み込み完了を待つ
         await img.decode()
 
         image_cache[path] = img
@@ -91,549 +82,288 @@ async def load_image(path):
 
         return None
 
-# =========================
-# 盤面画像の事前読み込み
-# =========================
-async def load_board_images(board_data):
-
-    for row in board_data:
-
-        for tile in row:
-
-            if tile and tile.get("image_name"):
-
-                folder = tile.get("folder", "")
-                name = tile["image_name"]
-
-                path = f"images/{folder}/{name}"
-
-                await load_image(path)
-
-# =========================
-# 駒画像の事前読み込み
-# =========================
-async def load_piece_images(data):
-
-    all_pieces = (
-        data.get("pieces", [])
-        + data.get("ally_hand", [])
-        + data.get("enemy_hand", [])
-    )
-
-    for p in all_pieces:
-
-        if p and p.get("image_name"):
-
-            folder = p.get("folder", "")
-            name = p["image_name"]
-
-            path = f"player/{folder}/{name}"
-
-            await load_image(path)
-
 
 # =========================
 # 碁盤の描画
 # =========================
 def draw_board():
 
-    ctx.fillStyle = "#dfbf85"
+    ctx.fillStyle = "#505050"
+
     ctx.fillRect(0, 0, WIDTH, HEIGHT)
 
-    ctx.strokeStyle = "#000000"
-    ctx.lineWidth = 1
+    if board:
 
-    for row in range(ROWS):
+        for y in range(ROWS):
 
-        for col in range(COLS):
+            for x in range(COLS):
 
-            x = col * CELL
-            y = row * CELL
+                tile = board[y][x]
 
-            img = None
+                if tile and tile.get("image_name"):
 
-            # =========================
-            # JSONデータのタイル画像
-            # =========================
-            if board:
+                    folder = tile.get("folder", "")
+                    name = tile["image_name"]
 
-                if row < len(board) and col < len(board[row]):
+                    path = f"images/{folder}/{name}"
 
-                    tile = board[row][col]
+                    img = image_cache.get(path)
 
-                    if tile and tile.get("image_name"):
+                    if img is not None:
 
-                        folder = tile.get("folder", "")
-                        name = tile["image_name"]
-
-                        path = f"images/{folder}/{name}"
-
-                        img = image_cache.get(path)
-
-            # =========================
-            # 画像がない場合は固定画像
-            # =========================
-            if img is None:
-
-                img = tile_image
-
-            # =========================
-            # タイル画像の描画
-            # =========================
-            if img.complete and img.naturalWidth > 0:
-
-                ctx.drawImage(
-                    img,
-                    x, y,
-                    CELL, CELL
-                )
-
-            # 格子線
-            ctx.strokeRect(x, y, CELL, CELL)
+                        ctx.drawImage(
+                            img,
+                            x * CELL,
+                            y * CELL,
+                            CELL,
+                            CELL
+                        )
 
 
 # =========================
-# 駒の描画
+# ピースの描画
 # =========================
 def draw_pieces():
 
-    size = int(CELL * 0.8)
-    offset = (CELL - size) // 2
-
     for p in pieces:
 
-        x = p["x"] * CELL + offset
-        y = p["y"] * CELL + offset
+        folder = p["folder"]
+        name = p["image_name"]
 
-        img = None
+        path = f"player/{folder}/{name}"
 
-        # =========================
-        # 駒自身の画像データ
-        # =========================
-        if p.get("image_name"):
+        img = image_cache.get(path)
 
-            folder = p.get("folder", "")
-            name = p["image_name"]
+        if img is not None:
 
-            path = f"player/{folder}/{name}"
-
-            img = image_cache.get(path)
-
-        # =========================
-        # 見本駒の画像
-        # =========================
-        else:
-
-            template = piece_templates.get(p["team"])
-
-            if template:
-
-                folder = template.get("folder", "")
-                name = template.get("image_name", "")
-
-                path = f"player/{folder}/{name}"
-
-                img = image_cache.get(path)
-
-        # =========================
-        # 画像が見つからない場合
-        # =========================
-        if img is None:
-
-            if p["team"] == "ally":
-                img = ally_image
-            else:
-                img = enemy_image
-
-        # =========================
-        # 駒画像を描画
-        # =========================
-        if img.complete and img.naturalWidth > 0:
+            x = p["x"] * CELL
+            y = p["y"] * CELL
 
             ctx.drawImage(
                 img,
                 x, y,
-                size, size
+                CELL, CELL
             )
 
 
 # =========================
-# 選択中の盤上の駒を表示
+# 格子線の描画
 # =========================
-def draw_selected_piece():
+def draw_grid():
 
-    if selected_board_piece is None:
+    if not grid_visible:
         return
 
-    x = selected_board_piece["x"] * CELL
-    y = selected_board_piece["y"] * CELL
+    ctx.strokeStyle = grid_color
+    ctx.lineWidth = grid_width
 
-    ctx.strokeStyle = "#ffff00"
-    ctx.lineWidth = 3
+    for y in range(ROWS):
 
-    ctx.strokeRect(
-        x + 2,
-        y + 2,
-        CELL - 4,
-        CELL - 4
-    )
+        for x in range(COLS):
 
-# =========================
-# 手番の駒画像を表示
-# =========================
-def draw_turn_piece():
-
-    for team, element_id in [
-        ("ally", "turn_ally"),
-        ("enemy", "turn_enemy")
-    ]:
-
-        img = document.getElementById(element_id)
-
-        template = piece_templates.get(team)
-
-        if template and template.get("image_name"):
-
-            folder = template.get("folder", "")
-            name = template["image_name"]
-
-            path = f"player/{folder}/{name}"
-
-        else:
-
-            path = f"player/{team}.png"
-
-        img.src = quote(path, safe="/")
-
-        if current_turn == team and not game_over:
-
-            img.style.visibility = "visible"
-
-        else:
-
-            img.style.visibility = "hidden"
-
+            ctx.strokeRect(
+                x * CELL,
+                y * CELL,
+                CELL,
+                CELL
+            )
 
 # =========================
-# 画面の更新
+# 画面更新
 # =========================
 def draw_game():
 
     draw_board()
     draw_pieces()
+    draw_grid()
+    draw_hint_piece()
     draw_selected_piece()
-    draw_turn_piece()
-
-    # 勝利判定の連目数を表示
-    document.getElementById(
-        "win_condition"
-    ).textContent = f"{RENMOKU}連目勝負"
-
-
-    # ゲーム再開時にポップアップを閉じる
-    if not game_over:
-        document.getElementById(
-            "win_popup"
-        ).hidden = True
-
 
 # =========================
-# 指定座標の駒を取得
-# =========================
-def get_piece_at(x, y):
-
-    for p in pieces:
-
-        if p["x"] == x and p["y"] == y:
-            return p
-
-    return None
-
-
-# =========================
-# 勝利判定
+# 正解判定
 # =========================
 def check_win():
 
-    global winner, game_over
+    if not answer_board:
+        return False
 
-    directions = [
-        (1, 0),      # 横
-        (0, 1),      # 縦
-        (1, 1),      # 斜め右下
-        (1, -1)      # 斜め右上
-    ]
+    for y in range(ROWS):
 
-    for p in pieces:
+        for x in range(COLS):
 
-        x = p["x"]
-        y = p["y"]
-        team = p["team"]
+            answer = answer_board[y][x]
 
-        for dx, dy in directions:
+            piece = get_piece_at(x, y)
 
-            count = 1
+            # 正解が空きマスの場合
+            if answer is None:
 
-            nx = x + dx
-            ny = y + dy
+                if piece is not None:
+                    return False
 
-            while True:
+                continue
 
-                target = get_piece_at(nx, ny)
+            # ピースが存在しない
+            if piece is None:
+                return False
 
-                if target and target["team"] == team:
+            # フォルダ名の比較
+            if piece["folder"] != answer["folder"]:
+                return False
 
-                    count += 1
+            # 画像ファイル名の比較
+            if piece["image_name"] != answer["image_name"]:
+                return False
 
-                    nx += dx
-                    ny += dy
+            # 回転角度の確認
+            if piece.get("angle", 0) % 360 != 0:
+                return False
 
-                else:
-                    break
-
-            if count >= RENMOKU:
-
-                winner = team
-                game_over = True
-
-                return True
-
-    return False
+    return True
 
 # =========================
-# 勝利判定ポップアップ
+# クリアポップアップ表示
 # =========================
 def show_win_popup():
 
-    if winner == "ally":
-        text = "プレイヤーAの勝ち！"
-    else:
-        text = "プレイヤーBの勝ち！"
-
-    document.getElementById(
-        "win_popup_text"
-    ).textContent = text
-
-    document.getElementById(
-        "win_popup_count"
-    ).textContent = f"{RENMOKU}連目達成"
-
     document.getElementById(
         "win_popup"
-    ).hidden = False
+    ).showModal()
 
 
 # =========================
-# 勝利ポップアップを閉じる
+# クリアポップアップを閉じる
 # =========================
 @when("click", "#win_close_button")
 def close_win_popup(event):
 
     document.getElementById(
         "win_popup"
-    ).hidden = True
+    ).close()
+
 
 
 # =========================
-# 碁盤のクリック・タップ処理
+# 碁盤クリック・タップ処理
 # =========================
 @when("click", "#game_canvas")
 def handle_click(event):
 
-    global current_turn
-    global selected_hand_index
-    global selected_board_piece
+    global selected_piece
+    global game_over
 
     if game_over:
         return
 
-    message = document.getElementById("game_message")
-
-    # =========================
-    # 碁盤上のタップ座標を取得
-    # =========================
     rect = canvas.getBoundingClientRect()
 
     if rect.width <= 0 or rect.height <= 0:
         return
 
+    # スマートフォンの表示倍率にも対応
     mx = event.offsetX * canvas.width / rect.width
     my = event.offsetY * canvas.height / rect.height
 
     gx = int(mx // CELL)
     gy = int(my // CELL)
 
-
-    # 盤面の範囲確認
+    # 盤面範囲の確認
     if not (0 <= gx < COLS and 0 <= gy < ROWS):
         return
 
     target = get_piece_at(gx, gy)
 
-    # =========================
-    # 盤上の駒を選択
-    # =========================
-    if target is not None:
-
-        if target["team"] == current_turn:
-
-            selected_board_piece = target
-
-            selected_hand_index = None
-
-            message.textContent = "移動先を選択してください"
-
-            draw_game()
-
-        return
+    message = document.getElementById(
+        "game_message"
+    )
 
     # =========================
-    # 配置・移動禁止タイルの確認
+    # 1回目：ピース選択
     # =========================
-    if board:
+    if selected_piece is None:
 
-        tile = board[gy][gx]
+        if target is not None:
 
-        if tile and tile.get("walk", 1) == 0:
+            selected_piece = target
 
-            message.textContent = "このマスには置けません"
-
-            return
+            message.textContent = "交換先を選択してください"
 
     # =========================
-    # 盤上の駒を移動
+    # 同じピースなら選択解除
     # =========================
-    if selected_board_piece is not None:
+    elif target is selected_piece:
 
-        selected_board_piece["x"] = gx
-        selected_board_piece["y"] = gy
+        selected_piece = None
 
-        selected_board_piece = None
+        message.textContent = "選択を解除しました"
 
     # =========================
-    # 見本駒を盤面に配置
+    # 2回目：交換・移動
     # =========================
     else:
 
-        template = piece_templates.get(current_turn)
+        old_x = selected_piece["x"]
+        old_y = selected_piece["y"]
 
-        if template:
-            new_piece = copy.deepcopy(template)
-        else:
-            new_piece = {}
+        # 相手のピースがある場合
+        if target is not None:
 
-        new_piece["x"] = gx
-        new_piece["y"] = gy
-        new_piece["team"] = current_turn
+            target["x"] = old_x
+            target["y"] = old_y
 
-        pieces.append(new_piece)
+        # 選択したピースを移動
+        selected_piece["x"] = gx
+        selected_piece["y"] = gy
 
+        selected_piece = None
 
+        message.textContent = "次のピースを選択してください"
 
-    # =========================
-    # 勝利判定
-    # =========================
-    if check_win():
+        # 正解判定
+        if check_win():
 
-        if winner == "ally":
+            game_over = True
 
-            message.textContent = "プレイヤーAの勝ち！"
+            message.textContent = "クリア！"
 
-        else:
+    draw_game()
 
-            message.textContent = "プレイヤーBの勝ち！"
+    if game_over:
 
         show_win_popup()
 
-    else:
-
-        # プレイヤー交代
-        if current_turn == "ally":
-
-            current_turn = "enemy"
-            message.textContent = "プレイヤーBの手番です"
-
-        else:
-
-            current_turn = "ally"
-            message.textContent = "プレイヤーAの手番です"
-
-    draw_game()
 
 
 # =========================
-# リスタート
-# =========================
-@when("click", "#reset_button")
-def restart_game(event):
-    global selected_board_piece
-    global pieces
-    global current_turn
-    global game_over, winner
-    global player_hand, enemy_hand
-    global selected_hand_index
-
-    # 盤面上の駒を初期状態に戻す
-    pieces = copy.deepcopy(initial_pieces)
-
-    # 持ち駒を初期状態に戻す（★追加）
-    player_hand = copy.deepcopy(initial_player_hand)
-    enemy_hand = copy.deepcopy(initial_enemy_hand)
-
-    # 選択状態を解除（★追加）
-    selected_hand_index = None
-    selected_board_piece = None
-
-    # 先手に戻す
-    current_turn = "ally"
-
-    # 勝敗状態を初期化
-    game_over = False
-    winner = None
-
-    # メッセージ表示
-    document.getElementById(
-        "game_message"
-    ).textContent = "プレイヤーAの手番です"
-
-    # 画面の再描画
-    draw_game()
-
-
-# =========================
-# 画像読み込み完了時
-# =========================
-@when("load", "#tile_image, #ally_image, #enemy_image")
-def on_image_loaded(event):
-
-    draw_game()
-
-# =========================
-# 問題データの読み込み
+# 問題読込
 # =========================
 @when("click", "#load_button")
 async def load_map(event):
-    global initial_player_hand, initial_enemy_hand
-    global selected_hand_index    
-    global player_hand, enemy_hand
+    global selected_piece
     global COLS, ROWS, CELL
     global WIDTH, HEIGHT
-    global RENMOKU
-    global pieces, board, initial_pieces
-    global current_turn, game_over, winner
-    global selected_board_piece
+    global board, pieces, answer_board
+    global grid_visible, grid_color, grid_width
+    global game_over
+    global initial_pieces
+    global hint_level, hint_piece, hint_cell
+
+    message = document.getElementById(
+        "game_message"
+    )
+
+    filename = document.getElementById(
+        "map_select"
+    ).value
+
+    if not filename:
+
+        message.textContent = "問題を選択してください"
+
+        return
 
     try:
 
-        # JSONデータの読み込み
-        #response = await fetch("maps/test.json")
-
-        # 選択された問題ファイル名
-        filename = document.getElementById(
-            "map_select"
-        ).value
-
-        # 問題データを読み込む
         response = await fetch(
             "maps/" + quote(filename, safe=""),
             cache="no-store"
@@ -641,91 +371,102 @@ async def load_map(event):
 
         if not response.ok:
 
-            raise Exception("問題ファイルが見つかりません")
+            raise Exception("問題が見つかりません")
 
         data = await response.json()
 
-        # タイル画像の事前読み込み
-        await load_board_images(data["board"])
-
-        # 駒画像の事前読み込み
-        await load_piece_images(data)
-
-        # プレイヤーAの見本駒
-        piece_templates["ally"] = next(
-            (p for p in data.get("enemy_hand", []) if p),
-            None
-        )
-
-        # プレイヤーBの見本駒
-        piece_templates["enemy"] = next(
-            (p for p in data.get("ally_hand", []) if p),
-            None
-        )
-
-
-        # 碁盤の設定
         COLS = data["cols"]
         ROWS = data["rows"]
         CELL = data["cell"]
 
-        RENMOKU = data.get("renmoku", 5)
-
-        # 盤面データ
         board = data["board"]
+        pieces = data["pieces"]
 
-        # 持ち駒データ（★追加）
-        player_hand = copy.deepcopy(
-            data.get("enemy_hand", [None] * 20)
-        )
+        selected_piece = None
+        game_over = False
+        initial_pieces = copy.deepcopy(pieces)        
 
-        enemy_hand = copy.deepcopy(
-            data.get("ally_hand", [None] * 20)
-        )
+        selected_piece = None 
 
-        initial_player_hand = copy.deepcopy(player_hand)
-        initial_enemy_hand = copy.deepcopy(enemy_hand)
+        answer_board = data["answer_board"]
 
-        selected_hand_index = None
-        selected_board_piece = None
+        grid_visible = data.get("grid_visible", True)
 
-        # 盤面上の駒
-        pieces = copy.deepcopy(data["pieces"])
+        r, g, b = data.get("grid_color", [0, 0, 0])
 
-        # リスタート用に記憶
-        initial_pieces = copy.deepcopy(pieces)
+        grid_color = f"rgb({r},{g},{b})"
 
-        # 碁盤サイズの計算
+        grid_width = data.get("grid_width", 1)
+
+        # 碁盤サイズ変更
         WIDTH = COLS * CELL
         HEIGHT = ROWS * CELL
 
-        # Canvasのサイズ変更
         canvas.width = WIDTH
         canvas.height = HEIGHT
 
-        # ゲーム状態の初期化
-        current_turn = "ally"
+        # タイル画像読み込み
+        for row in board:
 
-        game_over = False
-        winner = None
+            for tile in row:
 
-        # メッセージ表示
+                if tile and tile.get("image_name"):
+
+                    folder = tile.get("folder", "")
+                    name = tile["image_name"]
+
+                    await load_image(
+                        f"images/{folder}/{name}"
+                    )
+
+        # ピース画像読み込み
+        for p in pieces:
+
+            folder = p["folder"]
+            name = p["image_name"]
+
+            await load_image(
+                f"player/{folder}/{name}"
+            )
+
+        # 完成図の画像読み込み
+        for row in answer_board:
+
+            for p in row:
+
+                if p:
+
+                    folder = p["folder"]
+                    name = p["image_name"]
+
+                    await load_image(
+                        f"player/{folder}/{name}"
+                    )
+
+        # 問題読込時は完成図を隠す
         document.getElementById(
-            "game_message"
-        ).textContent = (
-            f"問題読込完了：{RENMOKU}連目の勝負"
-        )
+            "answer_area"
+        ).hidden = True
+
+        hint_level = 0
+        hint_piece = None
+        hint_cell = None
+
+        document.getElementById(
+            "hint_select"
+        ).value = "0"
 
         draw_game()
 
+        message.textContent = "問題読込完了"
+
     except Exception as e:
 
-        document.getElementById(
-            "game_message"
-        ).textContent = f"読込エラー：{e}"
+        message.textContent = f"読込エラー：{e}"
+
 
 # =========================
-# 問題ファイル一覧の読み込み
+# 問題一覧の読み込み
 # =========================
 async def load_map_list():
 
@@ -736,13 +477,17 @@ async def load_map_list():
 
     if not response.ok:
 
-        print("問題一覧が見つかりません")
+        document.getElementById(
+            "game_message"
+        ).textContent = "問題一覧が見つかりません"
 
         return
 
     files = await response.json()
 
-    select = document.getElementById("map_select")
+    select = document.getElementById(
+        "map_select"
+    )
 
     select.textContent = ""
 
@@ -752,36 +497,197 @@ async def load_map_list():
 
         option.value = filename
 
-        option.textContent = filename.removesuffix(".json")
+        option.textContent = filename.removesuffix(
+            ".json"
+        )
 
         select.appendChild(option)
 
 # =========================
-# ガイドを開く
+# 指定座標のピース取得
 # =========================
-@when("click", "#guide_button")
-def show_guide(event):
+def get_piece_at(x, y):
+
+    for p in pieces:
+
+        if p["x"] == x and p["y"] == y:
+
+            return p
+
+    return None
+
+# =========================
+# 選択中のピースの表示
+# =========================
+def draw_selected_piece():
+
+    if selected_piece is None:
+        return
+
+    x = selected_piece["x"] * CELL
+    y = selected_piece["y"] * CELL
+
+    ctx.strokeStyle = "#ffff00"
+    ctx.lineWidth = 5
+
+    ctx.strokeRect(
+        x + 3,
+        y + 3,
+        CELL - 6,
+        CELL - 6
+    )
+# =========================
+# リスタート
+# =========================
+@when("click", "#reset_button")
+def restart_game(event):
+    global hint_piece, hint_cell
+    global pieces
+    global selected_piece
+    global game_over
+
+    if not initial_pieces:
+        return
+
+    pieces = copy.deepcopy(initial_pieces)
+
+    hint_piece = None
+    hint_cell = None
+
+    if hint_level >= 1:
+        draw_answer_board()    
+
+    selected_piece = None
+
+    game_over = False
 
     document.getElementById(
-        "guide_popup"
-    ).showModal()
+        "game_message"
+    ).textContent = "最初からスタート"
+
+    draw_game()
+
+# =========================
+# 完成図の描画
+# =========================
+def draw_answer_board():
+
+    if not answer_board:
+        return
+
+    answer_canvas.width = COLS * CELL
+    answer_canvas.height = ROWS * CELL
+
+    answer_ctx.fillStyle = "#505050"
+
+    answer_ctx.fillRect(
+        0, 0,
+        answer_canvas.width,
+        answer_canvas.height
+    )
+
+    for y in range(ROWS):
+
+        for x in range(COLS):
+
+            p = answer_board[y][x]
+
+            if p:
+
+                folder = p["folder"]
+                name = p["image_name"]
+
+                path = f"player/{folder}/{name}"
+
+                img = image_cache.get(path)
+
+                if img is not None:
+
+                    answer_ctx.drawImage(
+                        img,
+                        x * CELL,
+                        y * CELL,
+                        CELL,
+                        CELL
+                    )
+
+    # ヒントで選択した完成図のピース
+    if hint_level == 2 and hint_cell is not None:
+
+        gx, gy = hint_cell
+
+        answer_ctx.strokeStyle = "#00ff00"
+        answer_ctx.lineWidth = 8
+
+        answer_ctx.strokeRect(
+            gx * CELL + 4,
+            gy * CELL + 4,
+            CELL - 8,
+            CELL - 8
+        )
+
 
 
 # =========================
-# ガイドを閉じる
+# ヒント切り替え
 # =========================
-@when("click", "#guide_close")
-def close_guide(event):
+@when("change", "#hint_select")
+def change_hint(event):
 
-    document.getElementById(
-        "guide_popup"
-    ).close()
+    global hint_level
+    global hint_piece
+    global hint_cell
 
+    hint_level = int(event.target.value)
+
+    hint_piece = None
+    hint_cell = None
+
+    area = document.getElementById("answer_area")
+
+    if hint_level == 0:
+
+        area.hidden = True
+
+    elif answer_board:
+
+        draw_answer_board()
+
+        area.hidden = False
+
+    draw_game()
+
+
+# =========================
+# ヒントピースの強調表示
+# =========================
+def draw_hint_piece():
+
+    if hint_level != 2:
+        return
+
+    if hint_piece is None:
+        return
+
+    x = hint_piece["x"] * CELL
+    y = hint_piece["y"] * CELL
+
+    ctx.strokeStyle = "#00ff00"
+    ctx.lineWidth = 6
+
+    ctx.strokeRect(
+        x + 5,
+        y + 5,
+        CELL - 10,
+        CELL - 10
+    )
 
 # =========================
 # ゲーム開始
 # =========================
-await load_map_list()
+canvas.width = WIDTH
+canvas.height = HEIGHT
 
 draw_game()
 
+await load_map_list()
