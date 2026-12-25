@@ -2,56 +2,112 @@
 <html lang="ja">
 
 <head>
-
     <meta charset="UTF-8">
 
     <meta name="viewport"
           content="width=device-width, initial-scale=1.0">
 
-    <title>PIECE_SWAP WEB</title>
+    <title>RENMOKU WEB</title>
 
     <script type="module"
         src="https://pyscript.net/releases/2025.8.1/core.js">
     </script>
 
+
     <style>
 
+        /* 画面全体 */
         body {
             background-color: #8b5e2b;
-            color: white;
             text-align: center;
-            margin: 8px;
+            color: white;
         }
 
-        h1 {
-            font-size: 24px;
-            margin: 8px;
-        }
-
+        /* 碁盤 */
         canvas {
-            max-width: min(100%, 650px);
+            max-width: 100%;
             height: auto;
             display: block;
             margin: auto;
             touch-action: none;
         }
 
-        button, select {
+
+        button {
             background-color: #dddddd;
             color: black;
+
             border: 2px solid #555555;
             border-radius: 10px;
-            padding: 8px;
+
+            padding: 8px 16px;
             margin: 5px;
+
             font-size: 16px;
+            cursor: pointer;
         }
 
         select {
+            background-color: white;
+            color: black;
+
+            border: 2px solid #555555;
+            border-radius: 10px;
+
+            padding: 8px;
+            margin: 5px;
+
+            font-size: 16px;
             max-width: 60%;
         }
 
-        /* クリアポップアップ */
+        /* プレイヤー表示エリア */
+        .player_area {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 20px;
+            margin: 5px auto;
+        }
+
+        /* プレイヤー名と駒画像 */
+        .player_info {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 16px;
+            white-space: nowrap;
+        }
+
+        /* 手番の駒画像 */
+        .turn_piece {
+            width: 32px;
+            height: 32px;
+            object-fit: contain;
+            visibility: hidden;
+        }
+        
+        /* タイトル */
+        h1 {
+            font-size: 24px;
+            margin: 8px 0;
+        }
+
+        /* 勝利判定の連目数 */
+        #win_condition {
+            font-size: 16px;
+            color: #ffeb70;
+            margin-left: 8px;
+            white-space: nowrap;
+        }
+
+        /* 勝利判定ポップアップ */
         #win_popup {
+            position: fixed;
+            top: 15px;
+            left: 50%;
+            transform: translateX(-50%);
+
             width: 85%;
             max-width: 380px;
             box-sizing: border-box;
@@ -61,96 +117,254 @@
 
             border: 4px solid #e0b225;
             border-radius: 15px;
-            padding: 20px;
+
+            padding: 15px;
+            box-shadow: 0 5px 20px #00000088;
+
+            z-index: 1000;
         }
 
         #win_popup h2 {
+            color: #8b5e2b;
+            margin: 5px;
+            font-size: 26px;
+        }
+
+        #win_popup_text {
             color: #cc0000;
-            font-size: 30px;
+            font-size: 24px;
+            font-weight: bold;
+            margin: 10px 0;
         }
 
-        #win_popup::backdrop {
-            background-color: rgba(0, 0, 0, 0.5);
+        /* ガイドポップアップ */
+        #guide_popup {
+            width: 85%;
+            max-width: 450px;
+            max-height: 75vh;
+
+            box-sizing: border-box;
+
+            background-color: #fffdf0;
+            color: black;
+
+            border: 3px solid #8b5e2b;
+            border-radius: 15px;
+
+            padding: 15px;
         }
 
-        /* 完成図 */
-        #answer_canvas {
-            max-width: 180px;
-            height: auto;
-            margin: auto;
+        /* 背景を暗くする */
+        #guide_popup::backdrop {
+            background-color: rgba(0, 0, 0, 0.6);
         }
+
+        /* ガイドのタイトル */
+        #guide_popup h2 {
+            font-size: 22px;
+            color: #8b5e2b;
+            margin: 5px 0 15px;
+        }
+
+        /* ガイド説明文 */
+        .guide_content {
+            text-align: left;
+            font-size: 15px;
+            line-height: 1.6;
+            max-height: 50vh;
+            overflow-y: auto;
+        }
+
+        .guide_content h3 {
+            color: #8b5e2b;
+            font-size: 17px;
+            margin-bottom: 5px;
+        }
+
+        /* ホームページへ戻るボタン */
+        .home_button {
+            display: inline-block;
+
+            background-color: #4169e1;
+            color: white;
+
+            border: 2px solid #ffffff;
+            border-radius: 10px;
+
+            padding: 8px 16px;
+            margin: 5px;
+
+            font-size: 16px;
+            text-decoration: none;
+            cursor: pointer;
+        }
+
+
     </style>
 
 </head>
 
 <body>
 
-    <h1>PIECE_SWAP WEB</h1>
+    <h1>
+        RENMOKU WEB
+        <span id="win_condition"></span>
+    </h1>
 
+    <!-- プレイヤー表示 -->
+    <div class="player_area">
+
+        <div class="player_info">
+            プレイヤーB
+            <img id="turn_enemy" class="turn_piece">
+        </div>
+
+        <div class="player_info">
+            プレイヤーA
+            <img id="turn_ally" class="turn_piece">
+        </div>
+
+    </div>
+
+    <!-- 碁盤 -->
     <canvas id="game_canvas"
             width="450"
             height="450">
     </canvas>
 
-    <p id="game_message">
-        問題を選択してください
-    </p>
-
-    <select id="map_select">
-        <option value="">問題を選択</option>
-    </select>
-
-    <button id="load_button">
-        問題読込
-    </button>
+    <p id="game_message">プレイヤーAの手番です</p>
 
     <button id="reset_button">
         リスタート
     </button>
 
-    <select id="hint_select">
+    <button id="guide_button">
+        ガイド
+    </button>
 
-        <option value="0">ヒント0</option>
-
-        <option value="1">ヒント1</option>
-
-        <option value="2">ヒント2</option>
-
+    <select id="map_select">
+        <option value="">問題を選択</option>
     </select>
 
 
-    <!-- 完成図表示エリア -->
-    <div id="answer_area" hidden>
+    <button id="load_button">
+        問題読込
+    </button>
 
-        <p>完成図</p>
+    <a href="https://www.hyakusyouen.com/２dゲーム紹介/"
+    class="home_button">
+        戻る
+    </a>
+   
 
-        <canvas id="answer_canvas"
-                width="200"
-                height="200">
-        </canvas>
+    <!-- ゲーム用画像 -->
+    <img id="tile_image" src="images/tile.png" hidden>
 
-    </div>
+    <img id="ally_image" src="player/ally.png" hidden>
+
+    <img id="enemy_image" src="player/enemy.png" hidden>
 
 
-    <!-- クリアポップアップ -->
-    <dialog id="win_popup">
+    <!-- 勝利判定ポップアップ -->
+    <div id="win_popup" hidden>
 
-        <h2>クリア！</h2>
+        <h2>勝負あり！</h2>
 
-        <h3>おめでとうございます！</h3>
+        <p id="win_popup_text"></p>
 
-        <p>すべてのピースがそろいました。</p>
+        <p id="win_popup_count"></p>
 
         <button id="win_close_button">
             OK
         </button>
 
+    </div>   
+
+
+    <!-- 遊び方ガイド -->
+    <dialog id="guide_popup">
+
+        <h2>RENMOKU 遊び方ガイド</h2>
+
+        <div class="guide_content">
+
+            <h3>■ ゲームの目的</h3>
+
+            <p>
+                2人のプレイヤーが交互に駒を配置し、
+                指定された数の駒を縦・横・斜めの
+                いずれかに連続して並べるゲームです。
+            </p>
+
+            <h3>■ プレイヤーの手番</h3>
+
+            <p>
+                プレイヤーAからゲームを開始します。
+                名前の横に駒画像が表示されている
+                プレイヤーが現在の手番です。
+            </p>
+
+            <h3>■ 駒の配置</h3>
+
+            <p>
+                碁盤の空いているマスをクリック、
+                またはタップすると駒を配置できます。
+                駒の使用個数に制限はありません。
+            </p>
+
+            <h3>■ 駒の移動</h3>
+
+            <p>
+                碁盤上の自分の駒を選択すると、
+                黄色の枠が表示されます。
+                続いて移動先の空きマスを選択します。
+            </p>
+
+            <h3>■ 配置・移動の制限</h3>
+
+            <p>
+                すでに駒が置かれているマスや、
+                配置禁止に設定されたマスには
+                駒を置くことができません。
+            </p>
+
+            <h3>■ 勝利の判定</h3>
+
+            <p>
+                画面上部に表示されている連目数を
+                達成すると勝利です。
+                勝者はポップアップで表示されます。
+            </p>
+
+            <h3>■ 問題読込</h3>
+
+            <p>
+                問題一覧から好きな問題を選択し、
+                問題読込ボタンを押してください。
+                問題によって碁盤や駒の種類、
+                勝利条件が異なります。
+            </p>
+
+            <h3>■ リスタート</h3>
+
+            <p>
+                現在の問題を初期状態に戻し、
+                プレイヤーAからゲームを再開します。
+            </p>
+
+        </div>
+
+        <button id="guide_close">
+            閉じる
+        </button>
+
     </dialog>
 
-    <script type="py"
-            src="main.py?v=5" async>
-    </script>
+
+
+    <script type="py" src="main.py?v=5" async></script>
 
 </body>
 
-</html>
+
+
